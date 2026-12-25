@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+// The site lives on Vercel. The old GitHub Pages address forwards there, keeping links like #streamer.
+if (location.hostname.endsWith('.github.io')) location.replace('https://veggie-hazri.vercel.app/' + location.hash);
+</script>
 <title>Veggie Hazri</title>
 <meta name="claude:search" content="A live stream attendance site styled like a school class. Viewers mark themselves present with a code shown on stream, earn Veggie Points, build streaks, climb vegetable ranks, vote in polls and spend points in a canteen. Bright yellow with a green blackboard and cartoon vegetables. Includes a streamer panel with a day-wise register.">
 <meta name="description" content="Mark your hazri on Veggiebuoy's live streams, earn Veggie Points and climb from Dhaniya to Kaddu King.">

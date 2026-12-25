@@ -2,6 +2,8 @@
 
 Attendance, Veggie Points and stream games for [Veggiebuoy](https://www.youtube.com/@veggiebuoy).
 
+Live at https://veggie-hazri.vercel.app
+
 ## What is where
 
 | File | What it does |
@@ -14,7 +16,7 @@ Attendance, Veggie Points and stream games for [Veggiebuoy](https://www.youtube.
 | `demo.js` | Sample data, used only while `config.js` is empty |
 | `supabase/schema.sql` | The whole database |
 
-There is no build step. Push to `main` and GitHub Pages updates the site in a few minutes.
+There is no build step. Push to `main` and Vercel updates the site. The old GitHub Pages address forwards to Vercel (see the top of `index.html`). Viewers' check-ins are tied to the web address, so if the address ever changes, they need `!unlink` in chat before checking in again.
 
 ## Rules for changing things (Claude, read this first)
 
@@ -29,7 +31,7 @@ There is no build step. Push to `main` and GitHub Pages updates the site in a fe
 2. In Authentication > Users, add yourself with an email and password. Then run, with your email:
    `insert into admins select id from auth.users where email = 'you@example.com';`
 3. Put the project URL and publishable key in `config.js`.
-4. In this repo, Settings > Pages, choose "Deploy from a branch", `main`, `/ (root)`.
+4. Import this repo at vercel.com/new. No build settings are needed.
 5. Open the site, go to Streamer panel, sign in, and add a YouTube API key in Settings if you want chat attendance.
 
 ## Chat commands
