@@ -30,47 +30,51 @@ const panel = {
   // ── Today ──
   todayHtml() {
     const s = this.A.stream;
-    if (!s) return `<div class="cols"><form class="now" data-form="start"><h3>Start today's register</h3>
-        <label>What are you playing?<input id="title" name="title" placeholder="Valorant ranked" maxlength="80" required></label>
+    if (!s) return `<div class="cols"><form class="now-box" data-form="start"><h3>Start today's hazri</h3>
+        <label>Stream title<input id="title" name="title" placeholder="Can I reach Radiant tonight?" maxlength="80" required></label>
         <label>YouTube live link (optional)<input id="video" name="video" placeholder="https://youtube.com/live/..." inputmode="url"></label>
-        <button class="btn">Start the register</button></form>
+        <button class="btn">Start</button></form>
       <div class="box"><h3>Reward requests</h3><ul class="list" id="asks"></ul></div></div>`;
     return `<div class="cols"><div class="box">
-        <div class="now" id="live"></div>
+        <div class="now-box" id="live"></div>
         <div class="box"><h3>YouTube chat</h3><p id="chatline" class="dim"></p>
           ${this.A.private.yt_key || !api.live ? `<form class="inline" data-form="chat"><label>Live link<input id="video" name="video" value="${esc(s.video ? 'https://youtube.com/live/' + s.video : '')}" placeholder="https://youtube.com/live/..."></label><button class="btn small" id="chatbtn">${chat.on ? 'Stop' : 'Read chat'}</button></form>`
             : `<button type="button" class="btn plain small" data-do="tab" data-tab="settings">Add your YouTube API key</button>`}</div>
+        <form class="box" data-form="giveaway"><h3>Giveaway</h3><label>Prize<input id="prize" name="prize" placeholder="1000 VP" maxlength="60" required></label>
+          <div class="fields"><label>Winners<input id="gwin" name="count" type="number" min="1" max="20" value="1" required></label><label>Came to at least<select id="gmin" name="min"><option value="1">1 stream</option><option value="3">3 streams</option><option value="5">5 streams</option><option value="10">10 streams</option></select></label></div>
+          <button class="btn">Draw winners</button><p class="dim">Picks at random from everyone present today. Nobody wins twice in one stream.</p></form>
         <div class="box"><h3>Poll or prediction</h3><div id="pollbox"></div></div>
         <div class="box"><h3>Reward requests</h3><ul class="list" id="asks"></ul></div></div>
       <div class="box">
         <form class="inline" data-form="add"><label>Mark someone present<input id="addname" name="handle" placeholder="@handle" autocapitalize="off" autocomplete="off" spellcheck="false"></label><button class="btn">Present</button></form>
-        <div class="box"><div class="head" style="margin:0"><h3 id="hereN"></h3><button type="button" class="btn plain small" data-do="draw">Lucky draw</button></div>
+        <div class="box"><div class="head" style="margin:0"><h3 id="hereN"></h3></div>
           <form class="inline" data-form="giveall"><label>Points for everyone present<input id="all" name="n" type="number" min="1" max="1000" value="5"></label><button class="btn go">Give all</button></form>
           <ul class="list scroller" id="here"></ul></div>
-        <div class="box"><h3>Regulars not here yet</h3><ul class="list scroller" id="gone"></ul></div></div></div>`;
+        <div class="box"><h3>Regulars still absent</h3><ul class="list scroller" id="gone"></ul></div></div></div>`;
   },
   lists() {
     const A = this.A, has = s => !!$(s);
     if (has('#live') && A.stream) paint('#live', `<div>Today's code</div><div class="big">${esc(A.stream.code)}</div><div>${esc(A.stream.title)}, ${dayName(A.stream.day)}</div>
-      <div class="acts"><button type="button" class="btn plain small" data-do="newcode">New code</button><button type="button" class="btn plain small" data-do="overlaylink">Copy OBS overlay link</button><button type="button" class="btn small" data-do="stop">End class</button></div>`);
+      <div class="acts"><button type="button" class="btn plain small" data-do="newcode">New code</button><button type="button" class="btn plain small" data-do="overlaylink">Copy OBS overlay link</button><button type="button" class="btn small" data-do="stop">End stream</button></div>`);
     if (has('#chatline')) { paint('#chatline', esc(chat.on || chat.status !== 'Off' ? chat.status : A.settings.auto === 'everyone' ? 'Anyone who chats is marked present by itself.' : 'Anyone who types !present is marked present by itself.')); if (has('#chatbtn')) $('#chatbtn').textContent = chat.on ? 'Stop' : 'Read chat'; }
     if (has('#here')) {
       $('#hereN').textContent = num(A.present.length) + ' present';
-      paint('#here', A.present.map(v => `<li>${veg(rankOf(v.earned).kind)}<div><b>${esc(v.name)}</b><small>${num(v.points)} pts, streak ${num(v.streak)}</small></div>
-        <div class="acts"><button type="button" class="btn go small" data-do="give" data-id="${v.id}" aria-label="Give ${esc(v.name)} 10 points">+10</button><button type="button" class="btn plain small" data-do="unmark" data-id="${v.id}" aria-label="Remove ${esc(v.name)} from today">Undo</button></div></li>`).join('') || '<li class="two">Nobody yet. Show the code on stream.</li>');
-      paint('#gone', A.missing.map(v => `<li>${veg(rankOf(v.earned).kind)}<div><b>${esc(v.name)}</b><small>${v.streak > 1 ? 'Streak of ' + num(v.streak) + ' at risk' : some(v.days, 'day') + ' present'}</small></div>
-        <button type="button" class="btn small" data-do="mark" data-id="${v.id}" aria-label="Mark ${esc(v.name)} present">P</button></li>`).join('') || '<li class="two">Everyone is here.</li>');
+      paint('#here', A.present.map(v => `<li>${face(v.agent)}<div><b>${esc(v.name)}</b><small>${num(v.points)} pts, streak ${num(v.streak)}</small></div>
+        <div class="acts"><button type="button" class="btn go small" data-do="give" data-id="${v.id}" aria-label="Give ${esc(v.name)} 10 points">+10</button><button type="button" class="btn plain small" data-do="unmark" data-id="${v.id}" aria-label="Remove ${esc(v.name)} from today">Undo</button></div></li>`).join('') || '<li class="wide">Nobody yet. Show the code on stream.</li>');
+      paint('#gone', A.missing.map(v => `<li>${face(v.agent)}<div><b>${esc(v.name)}</b><small>${v.streak > 1 ? 'Streak of ' + num(v.streak) + ' at risk' : some(v.days, 'stream') + ' so far'}</small></div>
+        <button type="button" class="btn small" data-do="mark" data-id="${v.id}" aria-label="Mark ${esc(v.name)} present">P</button></li>`).join('') || '<li class="wide">Everyone is here.</li>');
     }
-    if (has('#asks')) paint('#asks', A.requests.map(r => `<li class="two"><div><b>${esc(r.title)}</b><small>${esc(r.name)}, ${num(r.cost)} pts</small></div>
-      <div class="acts"><button type="button" class="btn go small" data-do="ask" data-ok="1" data-id="${r.id}">Done</button><button type="button" class="btn plain small" data-do="ask" data-id="${r.id}">Return points</button></div></li>`).join('') || '<li class="two">No requests waiting.</li>');
+    if (has('#asks')) paint('#asks', A.requests.map(r => `<li class="wide"><div><b>${esc(r.title)}</b><small>${esc(r.name)}, ${num(r.cost)} pts</small></div>
+      <div class="acts"><button type="button" class="btn go small" data-do="ask" data-ok="1" data-id="${r.id}">Done</button><button type="button" class="btn plain small" data-do="ask" data-id="${r.id}">Return points</button></div></li>`).join('') || '<li class="wide">No requests waiting.</li>');
     if (has('#pollbox')) this.pollBox();
-    if (has('#shop')) paint('#shop', A.rewards.map(r => `<li class="two"><div><b>${esc(r.title)}${r.active ? '' : ' (hidden)'}</b><small>${num(r.cost)} pts. ${esc(r.note)}</small></div><button type="button" class="btn plain small" data-do="editreward" data-id="${r.id}">Edit</button></li>`).join('') || '<li class="two">No rewards yet.</li>');
+    if (has('#shop')) paint('#shop', A.rewards.map(r => `<li class="wide"><div><b>${esc(r.title)}${r.active ? '' : ' (hidden)'}</b><small>${num(r.cost)} pts. ${esc(r.note)}</small></div><button type="button" class="btn plain small" data-do="editreward" data-id="${r.id}">Edit</button></li>`).join('') || '<li class="wide">No rewards yet.</li>');
   },
   pollBox() {
     const p = this.A.poll, running = p && !p.answer && (p.open || p.kind === 'predict');
     if (!running) return paint('#pollbox', `<form class="box" data-form="poll">
-      <label>Question<input id="q" name="q" placeholder="Will we win this match?" maxlength="120" required></label>
-      <label>Options, separated by commas<input id="opts" name="opts" placeholder="Yes, No" maxlength="200" required></label>
+      <div class="acts">${[['Jeetenge?', 'Haan, Nahi'], ['Rank up tonight?', 'Haan, Nahi'], ['Kitne kills?', '0 to 15, 16 to 25, 26 plus'], ['Next agent?', 'Sova, Raze, Clove, Iso, Deadlock']].map(([q, o]) => `<button type="button" class="btn plain small" data-do="fill" data-q="${q}" data-o="${o}">${q}</button>`).join('')}</div>
+      <label>Question<input id="q" name="q" placeholder="Jeetenge?" maxlength="120" required></label>
+      <label>Options, separated by commas<input id="opts" name="opts" placeholder="Haan, Nahi" maxlength="200" required></label>
       <div class="inline"><label>Points for the right answer<input id="rew" name="reward" type="number" min="0" max="1000" value="20"></label><button class="btn">Start</button></div>
       <p class="dim">Set points to 0 for a simple poll with no right answer.</p></form>`);
     const total = p.counts.reduce((a, b) => a + b, 0);
@@ -86,7 +90,7 @@ const panel = {
         <button type="button" class="btn plain" data-do="csv">Download as CSV</button></div>
       <p class="dim">Tap a box to mark someone present or take it back. Points update by themselves.</p>
       <div class="scroll" id="grid"></div>
-      <form class="fields" data-form="pastday"><label>Add a day you missed<input id="pastday" name="day" type="date" required></label><label>Stream<input id="pasttitle" name="title" placeholder="Valorant ranked"></label><button class="btn plain">Add day</button></form></div>`;
+      <form class="fields" data-form="pastday"><label>Add a day you missed<input id="pastday" name="day" type="date" required></label><label>Stream<input id="pasttitle" name="title" placeholder="Ranked grind"></label><button class="btn plain">Add day</button></form></div>`;
   },
   async loadRegister() {
     this.reg = await api.call('admin_register', { p_month: this.month + '-01' });
@@ -99,7 +103,7 @@ const panel = {
 
   // ── Rewards ──
   rewardsHtml() {
-    return `<div class="cols"><div class="box"><h3>Canteen menu</h3><ul class="list" id="shop"></ul></div>
+    return `<div class="cols"><div class="box"><h3>Sabzi Mandi</h3><ul class="list" id="shop"></ul></div>
       <form class="box" data-form="reward"><h3 id="rwhead">Add a reward</h3><input type="hidden" name="id"><label>Name<input id="rwt" name="title" maxlength="60" required></label><label>Short note<input id="rwn" name="note" maxlength="120"></label>
         <div class="fields"><label>Cost in points<input id="rwc" name="cost" type="number" min="1" required></label><label>Show on site<select id="rwa" name="active"><option value="1">Yes</option><option value="">No</option></select></label></div><button class="btn">Save reward</button></form></div>`;
   },
@@ -108,7 +112,7 @@ const panel = {
   settingsHtml() {
     const s = this.A.settings, k = this.A.private;
     return `<div class="cols"><form class="box" data-form="settings"><h3>Points</h3><div class="fields">
-        ${[['present', 'For being present'], ['early', 'Extra for early birds'], ['early_count', 'How many early birds'], ['streak_every', 'Bonus every N in a row'], ['streak_bonus', 'Streak bonus']].map(([n, l]) => `<label>${l}<input id="s_${n}" name="${n}" type="number" min="0" max="10000" value="${esc(s[n])}" required></label>`).join('')}</div>
+        ${[['present', 'For being present'], ['early', 'First blood extra'], ['early_count', 'How many get first blood'], ['streak_every', 'Streams in a row for an ACE'], ['streak_bonus', 'ACE bonus']].map(([n, l]) => `<label>${l}<input id="s_${n}" name="${n}" type="number" min="0" max="10000" value="${esc(s[n])}" required></label>`).join('')}</div>
         <label>Who gets marked from YouTube chat<select id="s_auto" name="auto"><option value="everyone" ${s.auto === 'everyone' ? 'selected' : ''}>Everyone who sends a message</option><option value="command" ${s.auto === 'command' ? 'selected' : ''}>Only people who type !present</option></select></label>
         <button class="btn">Save</button></form>
       <div class="box"><form class="box" data-form="key"><h3>YouTube API key</h3><ol class="steps"><li>Open console.cloud.google.com and create a project.</li><li>Enable "YouTube Data API v3".</li><li>Under Credentials, create an API key and limit it to this website and that API.</li><li>Paste it here. Only you can see it.</li></ol>
@@ -117,9 +121,9 @@ const panel = {
         <div class="acts"><button type="button" class="btn plain small" data-do="backup">Download full backup</button>${api.live ? '<button type="button" class="link" data-do="signout">Sign out</button>' : ''}</div></div></div>`;
   },
   renderFound() {
-    paint('#found', this.found.map(v => `<li class="two"><div><b>${esc(v.name)}</b><small>${num(v.points)} pts, ${some(v.days, 'day')} present${v.linked ? ', device linked' : ''}</small></div></li>
-      <li class="two"><form class="inline" data-form="fixpoints" data-id="${v.id}"><label>Add or remove points<input name="n" id="fx${v.id}" type="number" placeholder="50 or -50" required></label><button class="btn go small">Save</button></form>
-        <div class="acts">${v.linked ? `<button type="button" class="btn plain small" data-do="unlink" data-id="${v.id}">Unlink</button>` : ''}<button type="button" class="btn small" data-do="remove" data-id="${v.id}">Delete</button></div></li>`).join('') || '<li class="two">No viewer with that handle.</li>');
+    paint('#found', this.found.map(v => `<li class="wide"><div><b>${esc(v.name)}</b><small>${num(v.points)} pts, ${some(v.days, 'stream')}${v.linked ? ', device linked' : ''}</small></div></li>
+      <li class="wide"><form class="inline" data-form="fixpoints" data-id="${v.id}"><label>Add or remove points<input name="n" id="fx${v.id}" type="number" placeholder="50 or -50" required></label><button class="btn go small">Save</button></form>
+        <div class="acts">${v.linked ? `<button type="button" class="btn plain small" data-do="unlink" data-id="${v.id}">Unlink</button>` : ''}<button type="button" class="btn small" data-do="remove" data-id="${v.id}">Delete</button></div></li>`).join('') || '<li class="wide">No viewer with that handle.</li>');
   },
 
   save(name, text, type) {
@@ -145,7 +149,7 @@ addEventListener('DOMContentLoaded', () => {
   Object.assign(actions, {
     tab: el => { P.tab = el.dataset.tab; P.show(); },
     newcode: () => P.set('admin_code'),
-    stop: async el => { if (sure(el, 'Tap again to end')) { chat.stop(); await P.set('admin_stop'); toast('Class over. Attendance is saved.'); } },
+    stop: async el => { if (sure(el, 'Tap again to end')) { chat.stop(); await P.set('admin_stop'); toast('GG! Attendance is saved.'); } },
     mark: el => P.set('admin_mark', { p_stream: sid(), p_viewer: id(el), p_on: true }),
     unmark: el => P.set('admin_mark', { p_stream: sid(), p_viewer: id(el), p_on: false }),
     give: el => P.set('admin_points', { p_viewers: [id(el)], p_amount: 10, p_reason: 'From Veggie' }),
@@ -157,16 +161,7 @@ addEventListener('DOMContentLoaded', () => {
       const link = location.href.split('#')[0] + '#overlay-' + P.A.private.overlay_key;
       try { await navigator.clipboard.writeText(link); toast('Copied. Add it in OBS as a Browser source, 500 by 500.'); } catch { toast(link); }
     },
-    draw: () => {
-      const pool = P.A.present; if (!pool.length) throw new Error('Nobody is present yet.');
-      const win = pool[Math.floor(Math.random() * pool.length)], d = $('#card');
-      const face = v => `<div class="draw">${veg(rankOf(v.earned).kind)}<h2>${esc(v.name)}</h2>`;
-      const done = () => d.innerHTML = face(win) + `<p>Lucky one out of ${num(pool.length)}.</p><div class="acts"><button type="button" class="btn go" data-do="prize" data-id="${win.id}">Give 50 points</button><button type="button" class="btn plain" data-do="draw">Draw again</button><button type="button" class="link" data-do="close">Close</button></div></div>`;
-      if (!d.open) { d.innerHTML = face(win) + '</div>'; d.showModal(); }
-      if (matchMedia('(prefers-reduced-motion:reduce)').matches || pool.length === 1) return done();
-      let i = 0; const spin = () => { if (!d.open) return; if (++i > 22) return done(); d.innerHTML = face(pool[Math.floor(Math.random() * pool.length)]) + '</div>'; setTimeout(spin, 50 + i * i * .7); }; spin();
-    },
-    prize: async el => { await P.set('admin_points', { p_viewers: [id(el)], p_amount: 50, p_reason: 'Lucky draw' }); $('#card').close(); toast('50 points given.'); },
+    fill: el => { $('#q').value = el.dataset.q; $('#opts').value = el.dataset.o; $('#rew').value = el.dataset.q === 'Next agent?' ? 0 : 20; },
     cell: async el => { await api.call('admin_mark', { p_stream: +el.dataset.s, p_viewer: +el.dataset.v, p_on: !el.classList.contains('p') }); await P.loadRegister(); },
     dropday: async el => { if (sure(el, 'Sure?')) { await api.call('admin_drop_day', { p_stream: +el.dataset.s }); await P.loadRegister(); toast('Day deleted, points adjusted.'); } },
     csv: () => { const { days, rows } = P.reg, q = s => '"' + String(s).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"'; P.save('hazri-' + P.month + '.csv', '\ufeff' + [['Viewer', ...days.map(d => d.day), 'Total'].map(q), ...rows.map(r => [q(r.name), ...days.map(d => r.p.includes(d.id) ? 'P' : 'A'), r.p.length])].map(r => r.join(',')).join('\n'), 'text/csv'); },
@@ -182,7 +177,11 @@ addEventListener('DOMContentLoaded', () => {
     start: async f => { const v = val(f, 'video'); await P.set('admin_start', { p_title: val(f, 'title'), p_video: videoId(v) }); if (v && P.A.private.yt_key) await P.chatStart(v); },
     chat: async f => { if (chat.on) { clearInterval(chat.timer); chat.stop(); } else await P.chatStart(val(f, 'video')); P.lists(); },
     add: async f => { const n = val(f, 'handle'); await P.set('admin_add', { p_handle: n, p_stream: sid() }); f.reset(); toast(n + ' is present.'); },
-    giveall: async f => { if (!P.A.present.length) throw new Error('Nobody is present yet.'); const n = +val(f, 'n'); await P.set('admin_points', { p_viewers: P.A.present.map(v => v.id), p_amount: n, p_reason: 'Class bonus' }); toast(`+${n} for ${some(P.A.present.length, 'viewer')}.`); },
+    giveall: async f => { if (!P.A.present.length) throw new Error('Nobody is present yet.'); const n = +val(f, 'n'); await P.set('admin_points', { p_viewers: P.A.present.map(v => v.id), p_amount: n, p_reason: 'Squad bonus' }); toast(`+${n} for ${some(P.A.present.length, 'viewer')}.`); },
+    giveaway: async f => {
+      const pool = P.A.present, prize = val(f, 'prize'), w = await api.call('admin_giveaway', { p_prize: prize, p_count: +val(f, 'count'), p_min_days: +val(f, 'min') });
+      reveal({ prize, winners: w }, pool);
+    },
     poll: async f => { const r = +val(f, 'reward'); await P.set('admin_poll', { p_question: val(f, 'q'), p_options: val(f, 'opts').split(',').map(s => s.trim()).filter(Boolean).slice(0, 6), p_kind: r > 0 ? 'predict' : 'poll', p_reward: r }); },
     pastday: async f => { await api.call('admin_start', { p_title: val(f, 'title'), p_video: null, p_day: val(f, 'day') }); P.month = val(f, 'day').slice(0, 7); P.show(); },
     reward: async f => { await P.set('admin_reward', { p_id: +val(f, 'id') || null, p_title: val(f, 'title'), p_note: val(f, 'note'), p_cost: +val(f, 'cost'), p_active: !!f.elements.active.value }); f.reset(); f.elements.id.value = ''; $('#rwhead').textContent = 'Add a reward'; toast('Reward saved.'); },

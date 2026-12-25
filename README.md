@@ -11,7 +11,8 @@ Live at https://veggie-hazri.vercel.app
 | `index.html`, `style.css`, `app.js` | The public page |
 | `panel.js` | The streamer panel (`#streamer`) |
 | `chat.js` | Reads YouTube live chat |
-| `veggies.js` | Ranks and drawings |
+| `veggies.js` | The agents, rank names and crests |
+| `game.js` | Headhunter aim game |
 | `config.js` | Connects the site to the database |
 | `demo.js` | Sample data, used only while `config.js` is empty |
 | `supabase/schema.sql` | The whole database |
@@ -23,7 +24,8 @@ There is no build step. Push to `main` and Vercel updates the site. The old GitH
 1. Data lives in Supabase, never in this repo. Changing the site cannot touch attendance or points.
 2. `schema.sql` must stay safe to run again. Add with `create table if not exists`, `alter table ... add column if not exists` and `create or replace function`. Never `drop table`, `truncate`, or `delete` without a backup from Settings > Download full backup.
 3. If a function changes in `schema.sql`, make the same change in `demo.js`.
-4. Never commit a `service_role` or secret key. The publishable key in `config.js` is safe to be public.
+4. The look follows the channel: Valorant streams, loud Hinglish titles, red field, original veggie agents. Do not add Riot's logos, agent art or sounds.
+5. Never commit a `service_role` or secret key. The publishable key in `config.js` is safe to be public.
 
 ## First setup
 
@@ -36,7 +38,7 @@ There is no build step. Push to `main` and Vercel updates the site. The old GitH
 
 ## Chat commands
 
-`!present` or `!hazri` marks attendance. `1` to `6` or `!vote 1` votes. `!redeem 1` buys item 1 in the canteen, cheapest first. `!unlink` lets a viewer check in from a new device.
+`!present` or `!hazri` marks attendance. `1` to `6` or `!vote 1` votes. `!redeem 1` buys item 1 in the Sabzi Mandi, cheapest first. `!agent mirchi` changes agent (veggie, soya, mirchi, laung, baingan, gobi). `!unlink` lets a viewer check in from a new device.
 
 ## Free limits to know
 

@@ -109,6 +109,25 @@ create table if not exists redemptions (
   at timestamptz not null default now()
 );
 
+-- Which veggie agent a viewer plays as.
+alter table viewers add column if not exists agent text not null default 'veggie';
+
+create table if not exists giveaways (
+  id bigint generated always as identity primary key,
+  stream_id bigint references streams(id) on delete set null,
+  prize text not null,
+  winners jsonb not null,                -- [{"id":1,"name":"...","agent":"..."}]
+  at timestamptz not null default now()
+);
+
+-- Best Headhunter (aim game) score per viewer per day. For bragging only, it never gives points.
+create table if not exists aim (
+  viewer_id bigint not null references viewers(id) on delete cascade,
+  day date not null,
+  best int not null,
+  primary key (viewer_id, day)
+);
+
 -- Nobody reads or writes tables directly from the website. Everything goes through the functions below.
 alter table settings enable row level security;
 alter table admins enable row level security;
@@ -120,6 +139,8 @@ alter table polls enable row level security;
 alter table votes enable row level security;
 alter table rewards enable row level security;
 alter table redemptions enable row level security;
+alter table giveaways enable row level security;
+alter table aim enable row level security;
 
 -- ───────── Internal helpers ─────────
 
@@ -187,7 +208,7 @@ begin
   insert into ledger (viewer_id, stream_id, amount, kind, reason, at) values (p_viewer, p_stream, v_gain, 'present', 'Present', v_when);
   if s.live and p_how <> 'manual' and v_pos <= (cfg->>'early_count')::int and (cfg->>'early')::int > 0 then
     insert into ledger (viewer_id, stream_id, amount, kind, reason, at)
-    values (p_viewer, p_stream, (cfg->>'early')::int, 'early', 'First bench, came in at number ' || v_pos, v_when);
+    values (p_viewer, p_stream, (cfg->>'early')::int, 'early', 'First blood, number ' || v_pos || ' to lock in', v_when);
     v_gain := v_gain + (cfg->>'early')::int;
   end if;
   perform _recount(p_viewer);
@@ -242,22 +263,29 @@ $$;
 
 -- ───────── What the public website can call ─────────
 
+create or replace function _aim() returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('name', name, 'handle', handle, 'agent', agent, 'best', best) order by best desc, name), '[]')
+  from (select v.name, v.handle, v.agent, max(a.best) best from aim a join viewers v on v.id = a.viewer_id
+        where a.day > _today() - 7 group by v.id order by max(a.best) desc, v.name limit 5) t
+$$;
+
 create or replace function pulse() returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
     'live', coalesce(s.live, false), 'stream', s.id, 'day', s.day, 'title', s.title, 'video', s.video_id,
     'present', (select count(*) from attendance where stream_id = s.id),
-    'bench', coalesce((select jsonb_agg(jsonb_build_object('name', name, 'handle', handle, 'earned', earned) order by pos desc)
-               from (select v.name, v.handle, v.earned, a.pos from attendance a join viewers v on v.id = a.viewer_id
+    'bench', coalesce((select jsonb_agg(jsonb_build_object('name', name, 'handle', handle, 'earned', earned, 'agent', agent) order by pos desc)
+               from (select v.name, v.handle, v.earned, v.agent, a.pos from attendance a join viewers v on v.id = a.viewer_id
                      where a.stream_id = s.id order by a.pos desc limit 6) b), '[]'),
+    'giveaway', (select jsonb_build_object('id', id, 'prize', prize, 'winners', winners) from giveaways where at > now() - interval '18 hours' order by id desc limit 1),
     'poll', _poll())
   from (select 1) one left join lateral (select * from streams order by live desc, day desc limit 1) s on true
 $$;
 
 create or replace function board(p_by text default 'month') returns jsonb language sql stable security definer set search_path = public as $$
-  select coalesce(jsonb_agg(jsonb_build_object('name', name, 'handle', handle, 'earned', earned, 'days', days, 'streak', alive, 'score', score)
+  select coalesce(jsonb_agg(jsonb_build_object('name', name, 'handle', handle, 'agent', agent, 'earned', earned, 'days', days, 'streak', alive, 'score', score)
                   order by score desc, days desc, name), '[]')
   from (
-    select v.name, v.handle, v.earned, v.days, _alive(v.last_day, v.streak) alive,
+    select v.name, v.handle, v.agent, v.earned, v.days, _alive(v.last_day, v.streak) alive,
       case p_by when 'all' then v.earned when 'streak' then _alive(v.last_day, v.streak) else coalesce(m.pts, 0) end score
     from viewers v left join (
       select viewer_id, sum(amount)::int pts from ledger
@@ -269,7 +297,9 @@ create or replace function board(p_by text default 'month') returns jsonb langua
 $$;
 
 create or replace function home() returns jsonb language sql stable security definer set search_path = public as $$
-  select pulse() || jsonb_build_object('settings', _settings(), 'rewards', _rewards(), 'board', board('month'),
+  select pulse() || jsonb_build_object('settings', _settings(), 'rewards', _rewards(), 'board', board('month'), 'aim', _aim(),
+    'recent', coalesce((select jsonb_agg(jsonb_build_object('title', title, 'video', video_id) order by day desc)
+      from (select * from streams where video_id is not null order by day desc limit 6) r), '[]'),
     'streams', (select count(*) from streams), 'viewers', (select count(*) from viewers))
 $$;
 
@@ -279,7 +309,7 @@ begin
   select * into v from viewers where handle = _norm(p_handle);
   if not found then return null; end if;
   select min(s.day) into v_first from attendance a join streams s on s.id = a.stream_id where a.viewer_id = v.id;
-  return jsonb_build_object('name', v.name, 'handle', v.handle, 'points', v.points, 'earned', v.earned, 'days', v.days,
+  return jsonb_build_object('name', v.name, 'handle', v.handle, 'agent', v.agent, 'aim', (select max(best) from aim where viewer_id = v.id), 'points', v.points, 'earned', v.earned, 'days', v.days,
     'streak', _alive(v.last_day, v.streak), 'best', v.best, 'correct', v.correct,
     'possible', (select count(*) from streams where day >= v_first),
     'firsts', (select count(*) from attendance where viewer_id = v.id and pos = 1 and how <> 'manual'),
@@ -297,7 +327,7 @@ declare v viewers;
 begin
   select * into v from viewers where handle = _norm(p_handle);
   if not found or v.device is null or v.device <> _hash(coalesce(p_device, '')) then
-    raise exception 'Mark yourself present with today''s code first.';
+    raise exception 'Lock in with today''s code first.';
   end if;
   return v.id;
 end $$;
@@ -307,7 +337,7 @@ language plpgsql security definer set search_path = public as $$
 declare s streams; v viewers; h text := _norm(p_handle); d text; other text; m jsonb;
 begin
   select * into s from streams where live order by day desc limit 1;
-  if not found then raise exception 'Class is off. Hazri opens when Veggie goes live.'; end if;
+  if not found then raise exception 'Veggie is offline. Hazri opens when the stream starts.'; end if;
   if length(h) < 3 or h !~ '^[^<>"''&/\\]+$' then raise exception 'Type your YouTube handle, for example @yourname.'; end if;
   if length(coalesce(p_device, '')) < 16 then raise exception 'Please reload the page and try again.'; end if;
   if upper(regexp_replace(coalesce(p_code, ''), '\s', '', 'g')) <> s.code then raise exception 'Wrong code. Look at the stream for today''s code.'; end if;
@@ -329,6 +359,21 @@ begin perform _vote(_who(p_handle, p_device), p_choice); return pulse(); end $$;
 create or replace function redeem(p_handle text, p_device text, p_reward bigint) returns jsonb language plpgsql security definer set search_path = public as $$
 begin perform _redeem(_who(p_handle, p_device), p_reward); return card(p_handle); end $$;
 
+create or replace function pick_agent(p_handle text, p_device text, p_agent text) returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  if p_agent not in ('veggie','soya','mirchi','laung','baingan','gobi') then raise exception 'Pick one of the agents.'; end if;
+  update viewers set agent = p_agent where id = _who(p_handle, p_device);
+  return card(p_handle);
+end $$;
+
+create or replace function headhunter(p_handle text, p_device text, p_score int) returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  if p_score is null or p_score < 1 or p_score > 90 then raise exception 'That score does not look right.'; end if;
+  insert into aim values (_who(p_handle, p_device), _today(), p_score)
+  on conflict (viewer_id, day) do update set best = greatest(aim.best, excluded.best);
+  return _aim();
+end $$;
+
 -- OBS browser source. Needs the secret key from the streamer panel because it shows the code.
 create or replace function stream_overlay(p_key text) returns jsonb language plpgsql stable security definer set search_path = public as $$
 begin
@@ -347,10 +392,10 @@ begin
     'settings', _settings(),
     'private', (select private from settings where id = 1),
     'stream', case when s.id is null then null else jsonb_build_object('id', s.id, 'day', s.day, 'title', s.title, 'code', s.code, 'video', s.video_id) end,
-    'present', coalesce((select jsonb_agg(jsonb_build_object('id', v.id, 'name', v.name, 'handle', v.handle, 'earned', v.earned, 'points', v.points, 'streak', v.streak, 'how', a.how, 'pos', a.pos) order by a.pos desc)
+    'present', coalesce((select jsonb_agg(jsonb_build_object('id', v.id, 'name', v.name, 'handle', v.handle, 'earned', v.earned, 'agent', v.agent, 'days', v.days, 'points', v.points, 'streak', v.streak, 'how', a.how, 'pos', a.pos) order by a.pos desc)
       from attendance a join viewers v on v.id = a.viewer_id where a.stream_id = s.id), '[]'),
     'missing', coalesce((select jsonb_agg(to_jsonb(m)) from (
-      select v.id, v.name, v.handle, v.earned, v.points, _alive(v.last_day, v.streak) streak, v.days from viewers v
+      select v.id, v.name, v.handle, v.agent, v.earned, v.points, _alive(v.last_day, v.streak) streak, v.days from viewers v
       where s.id is not null and not exists (select 1 from attendance a where a.stream_id = s.id and a.viewer_id = v.id)
       order by _alive(v.last_day, v.streak) desc, v.last_day desc nulls last, v.days desc limit 30) m), '[]'),
     'requests', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'title', r.title, 'cost', r.cost, 'name', v.name, 'at', r.at) order by r.id)
@@ -486,6 +531,24 @@ begin
   else update rewards set title = trim(p_title), note = coalesce(p_note, ''), cost = p_cost, active = p_active where id = p_id; end if;
 end $$;
 
+-- Picks winners from the people who are present. Nobody wins twice in the same stream.
+create or replace function admin_giveaway(p_prize text, p_count int, p_min_days int default 1) returns jsonb language plpgsql security definer set search_path = public as $$
+declare s bigint; w jsonb;
+begin
+  perform _need_admin();
+  select id into s from streams where live order by day desc limit 1;
+  if s is null then raise exception 'Start the stream first.'; end if;
+  if length(trim(coalesce(p_prize, ''))) = 0 then raise exception 'Write what you are giving away.'; end if;
+  select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'handle', handle, 'agent', agent)) into w from (
+    select v.id, v.name, v.handle, v.agent from attendance a join viewers v on v.id = a.viewer_id
+    where a.stream_id = s and v.days >= greatest(1, coalesce(p_min_days, 1))
+      and not exists (select 1 from giveaways g, jsonb_array_elements(g.winners) x where g.stream_id = s and (x->>'id')::bigint = v.id)
+    order by random() limit least(20, greatest(1, coalesce(p_count, 1)))) q;
+  if w is null then raise exception 'Nobody present can win right now. Try a lower number of streams.'; end if;
+  insert into giveaways (stream_id, prize, winners) values (s, trim(p_prize), w);
+  return w;
+end $$;
+
 create or replace function admin_request(p_id bigint, p_ok boolean) returns void language plpgsql security definer set search_path = public as $$
 declare r redemptions;
 begin
@@ -537,7 +600,7 @@ begin
            from jsonb_array_elements(p_events) x order by (x->>'at')::timestamptz loop
     continue when coalesce(e.cid, '') = '' or e.nm is null;
     h := _norm(e.nm); t := coalesce(e.txt, '');
-    if cfg->>'auto' <> 'everyone' and t !~ '^!(present|hazri|p|vote|v|redeem|unlink)\M' then continue; end if;
+    if cfg->>'auto' <> 'everyone' and t !~ '^!(present|hazri|p|vote|v|redeem|unlink|agent)\M' then continue; end if;
     select * into v from viewers where channel_id = e.cid;
     if v.id is null then
       update viewers set channel_id = e.cid where handle = h and channel_id is null returning * into v;
@@ -559,6 +622,7 @@ begin
         elsif t ~ '^!redeem\s*\d{1,2}$' then
           v_reward := (select (r->>'id')::bigint from jsonb_array_elements(_rewards()) r where r->>'n' = regexp_replace(t, '\D', '', 'g'));
           perform _redeem(v.id, v_reward);
+        elsif t ~ '^!agent\s+(veggie|soya|mirchi|laung|baingan|gobi)$' then update viewers set agent = regexp_replace(t, '^!agent\s+', '') where id = v.id;
         elsif t ~ '^!unlink\M' then update viewers set device = null where id = v.id;
         end if;
       exception when raise_exception then null;  -- not enough points, voting closed and so on
@@ -574,8 +638,8 @@ do $$
 declare f record;
 begin
   for f in select p.oid::regprocedure sig, p.proname n from pg_proc p where p.pronamespace = 'public'::regnamespace
-    and (p.proname like 'admin\_%' or p.proname in ('_today','_settings','_norm','_hash','_code','_need_admin','_recount','_alive','_mark','_vote','_redeem','_poll','_rewards','_who',
-      'pulse','board','home','card','check_in','vote','redeem','stream_overlay')) loop
+    and (p.proname like 'admin\_%' or p.proname in ('_today','_settings','_norm','_hash','_code','_need_admin','_recount','_alive','_mark','_vote','_redeem','_poll','_rewards','_who','_aim',
+      'pulse','board','home','card','check_in','vote','redeem','pick_agent','headhunter','stream_overlay')) loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if f.n like 'admin\_%' then execute format('grant execute on function %s to authenticated', f.sig);
     elsif f.n not like '\_%' then execute format('grant execute on function %s to anon, authenticated', f.sig);

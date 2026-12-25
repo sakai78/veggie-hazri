@@ -11,7 +11,7 @@ const demo = (() => {
   const D = {
     settings: { present: 10, early: 10, early_count: 3, streak_every: 5, streak_bonus: 25, auto: 'everyone' },
     private: { overlay_key: 'demo', yt_key: '' },
-    viewers: [], streams: [], att: [], ledger: [], polls: [], votes: [], requests: [],
+    viewers: [], streams: [], att: [], ledger: [], polls: [], votes: [], requests: [], giveaways: [], aim: [],
     rewards: [
       { id: 1, title: 'Shoutout on stream', note: 'Veggie calls out your name live', cost: 50, active: true },
       { id: 2, title: 'Pick my agent', note: 'You choose who I play next match', cost: 150, active: true },
@@ -31,29 +31,31 @@ const demo = (() => {
       correct: D.votes.filter(x => x.v === v.id && D.polls.find(p => p.id === x.p)?.answer === x.c).length });
   };
   const alive = v => { const done = byDay().filter(s => !s.live).pop(); return v.last && (!done || v.last >= done.day) ? v.streak : 0; };
-  const newViewer = h => { const v = { id: ++id, handle: norm(h), name: String(h).trim().replace(/^@+/, '').slice(0, 40), device: null }; D.viewers.push(v); recount(v); return v; };
+  const newViewer = h => { const v = { id: ++id, handle: norm(h), name: String(h).trim().replace(/^@+/, '').slice(0, 40), device: null, agent: ['veggie','soya','mirchi','laung','baingan','gobi'][D.viewers.length % 6] }; D.viewers.push(v); recount(v); return v; };
   const mark = (s, v, how) => {
     if (D.att.some(a => a.s === s.id && a.v === v.id)) return { already: true, gained: 0 };
     const pos = 1 + Math.max(0, ...D.att.filter(a => a.s === s.id).map(a => a.pos)), at = s.live ? undefined : s.day + 'T12:00:00Z', C = D.settings;
     D.att.push({ s: s.id, v: v.id, pos, how });
     let gained = C.present;
     add(v, C.present, 'present', 'Present', s, at);
-    if (s.live && how !== 'manual' && pos <= C.early_count && C.early > 0) { add(v, C.early, 'early', 'First bench, came in at number ' + pos, s); gained += C.early; }
+    if (s.live && how !== 'manual' && pos <= C.early_count && C.early > 0) { add(v, C.early, 'early', 'First blood, number ' + pos + ' to lock in', s); gained += C.early; }
     recount(v);
     if (s.live && C.streak_every > 0 && v.streak % C.streak_every === 0 && C.streak_bonus > 0) { add(v, C.streak_bonus, 'streak', v.streak + ' streams in a row', s); gained += C.streak_bonus; recount(v); }
     return { already: false, gained, pos, streak: v.streak };
   };
   const pollOut = () => { const p = D.polls.at(-1); return p ? { ...p, counts: p.options.map((_, i) => D.votes.filter(v => v.p === p.id && v.c === i + 1).length) } : null; };
-  const brief = v => ({ id: v.id, name: v.name, handle: v.handle, earned: v.earned, points: v.points, days: v.days, streak: alive(v), linked: !!v.device });
+  const brief = v => ({ id: v.id, name: v.name, handle: v.handle, agent: v.agent, earned: v.earned, points: v.points, days: v.days, streak: alive(v), linked: !!v.device });
   const attended = s => D.att.filter(a => a.s === s?.id).sort((a, b) => b.pos - a.pos);
   const V = i => D.viewers.find(v => v.id === i);
-  const who = (h, d) => { const v = viewer(h); if (!v || !v.device || v.device !== d) fail("Mark yourself present with today's code first."); return v; };
+  const who = (h, d) => { const v = viewer(h); if (!v || !v.device || v.device !== d) fail("Lock in with today's code first."); return v; };
   const doVote = (v, c) => { const p = D.polls.at(-1); if (!p?.open) fail('Voting is closed right now.'); D.votes = D.votes.filter(x => !(x.p === p.id && x.v === v.id)); D.votes.push({ p: p.id, v: v.id, c }); };
+
+  const aimTop = () => [...D.aim].sort((a, b) => b.best - a.best).slice(0, 5).map(a => ({ ...brief(V(a.v)), best: a.best }));
 
   const F = {
     pulse() {
       const s = liveS() || byDay().pop();
-      return { live: !!s?.live, stream: s?.id, day: s?.day, title: s?.title, video: s?.video, present: attended(s).length, bench: attended(s).slice(0, 6).map(a => brief(V(a.v))), poll: pollOut() };
+      return { live: !!s?.live, stream: s?.id, day: s?.day, title: s?.title, video: s?.video, present: attended(s).length, bench: attended(s).slice(0, 6).map(a => brief(V(a.v))), poll: pollOut(), giveaway: D.giveaways.at(-1) || null };
     },
     board({ p_by = 'month' }) {
       const m = iso(new Date()).slice(0, 7);
@@ -61,20 +63,20 @@ const demo = (() => {
         .filter(v => v.score > 0).sort((a, b) => b.score - a.score || b.days - a.days || (a.name < b.name ? -1 : 1)).slice(0, 50);
     },
     home() {
-      return { ...F.pulse(), settings: D.settings, board: F.board({}), streams: D.streams.length, viewers: D.viewers.length,
+      return { ...F.pulse(), settings: D.settings, board: F.board({}), aim: aimTop(), recent: [], streams: D.streams.length, viewers: D.viewers.length,
         rewards: D.rewards.filter(r => r.active).sort((a, b) => a.cost - b.cost).map((r, i) => ({ ...r, n: i + 1 })), demo_code: liveS()?.code };
     },
     card({ p_handle }) {
       const v = viewer(p_handle); if (!v) return null;
       const all = byDay(), was = s => D.att.some(a => a.s === s.id && a.v === v.id), first = all.find(was);
-      return { ...brief(v), best: v.best, correct: v.correct, possible: first ? all.filter(s => s.day >= first.day).length : 0,
+      return { ...brief(v), aim: D.aim.find(a => a.v === v.id)?.best ?? null, best: v.best, correct: v.correct, possible: first ? all.filter(s => s.day >= first.day).length : 0,
         firsts: D.att.filter(a => a.v === v.id && a.pos === 1 && a.how !== 'manual').length, vote: D.votes.find(x => x.v === v.id && x.p === D.polls.at(-1)?.id)?.c ?? null,
         history: all.slice(-30).map(s => ({ day: s.day, title: s.title, p: was(s) })), log: D.ledger.filter(l => l.v === v.id).slice(-8).reverse(),
         waiting: D.requests.filter(r => r.v === v.id && r.status === 'waiting').map(r => r.title) };
     },
     check_in({ p_handle, p_code, p_device }) {
       const s = liveS(), h = norm(p_handle);
-      if (!s) fail('Class is off. Hazri opens when Veggie goes live.');
+      if (!s) fail('Veggie is offline. Hazri opens when the stream starts.');
       if (h.length < 3 || /[<>"'&/\\]/.test(h)) fail('Type your YouTube handle, for example @yourname.');
       if (String(p_code).replace(/\s/g, '').toUpperCase() !== s.code) fail("Wrong code. Look at the stream for today's code.");
       const other = D.viewers.find(v => v.device === p_device && v.handle !== h);
@@ -90,6 +92,14 @@ const demo = (() => {
       if (v.points < r.cost) fail('You need ' + (r.cost - v.points) + ' more Veggie Points for this.');
       D.requests.push({ id: ++id, v: v.id, name: v.name, title: r.title, cost: r.cost, status: 'waiting' });
       add(v, -r.cost, 'redeem', r.title); recount(v); return F.card({ p_handle });
+    },
+    pick_agent({ p_handle, p_device, p_agent }) { who(p_handle, p_device).agent = p_agent; return F.card({ p_handle }); },
+    headhunter({ p_handle, p_device, p_score }) { const v = who(p_handle, p_device), a = D.aim.find(x => x.v === v.id); a ? a.best = Math.max(a.best, p_score) : D.aim.push({ v: v.id, best: p_score }); return aimTop(); },
+    admin_giveaway({ p_prize, p_count, p_min_days }) {
+      const s = liveS(), won = new Set(D.giveaways.filter(g => g.s === s.id).flatMap(g => g.winners.map(w => w.id)));
+      const w = attended(s).map(a => V(a.v)).filter(v => v.days >= (p_min_days || 1) && !won.has(v.id)).sort(() => Math.random() - .5).slice(0, p_count).map(brief);
+      if (!w.length) fail('Nobody present can win right now. Try a lower number of streams.');
+      D.giveaways.push({ id: ++id, s: s.id, prize: p_prize, winners: w }); return w;
     },
     stream_overlay() { return { ...F.pulse(), code: liveS()?.code }; },
     admin_state() {
@@ -136,7 +146,7 @@ const demo = (() => {
   // Sample class
   const names = ['AcePandit', 'NehaPlays', 'rohit_ops', 'SageBhai', 'KabirOnE', 'TanviTaps', 'jettlagged', 'DadiGaming', 'ChaiAndAim', 'imran.exe', 'SpikeDidi', 'LurkerLalit', 'PriyaPeeks', 'WhiffWala', 'EcoRoundEkta', 'SmokeSamosa'];
   names.forEach(newViewer);
-  const titles = ['Valorant ranked', 'Phantom Blade Zero', 'Premier with the squad', 'Valorant ranked', 'Ghost of Yotei', 'Valorant customs'];
+  const titles = ['Ranked grind', 'Premier with the squad', 'Customs with viewers', 'Radiant tonight?', 'Night market', 'Mumbai server'];
   for (let n = 21; n >= 1; n--) {
     if (rnd() < .4) continue;
     const s = { id: ++id, day: ago(n), title: titles[Math.floor(rnd() * 6)], code: 'X', live: false };
@@ -144,10 +154,12 @@ const demo = (() => {
     D.viewers.forEach((v, i) => { if (rnd() < .97 - i * .05) mark(s, v, 'manual'); });
   }
   [[0, 1500], [1, 620], [2, 260], [3, 180], [5, 2900], [7, 60], [4, 40]].forEach(([i, n]) => { add(D.viewers[i], n, 'gift', 'Clutch of the day', null, ago(9) + 'T12:00:00Z'); recount(D.viewers[i]); });
-  F.admin_start({ p_title: 'Valorant ranked' });
+  F.admin_start({ p_title: 'Can I reach Radiant tonight?' });
   [7, 2, 5, 0, 3, 1].forEach(i => mark(liveS(), D.viewers[i], 'chat'));
-  D.polls.push({ id: ++id, kind: 'predict', question: 'Will we win this match?', options: ['Easy win', 'Overtime clutch', 'GG go next'], reward: 20, open: true, answer: null });
+  D.polls.push({ id: ++id, kind: 'predict', question: 'Will we win this match?', options: ['Easy 13-5', 'Overtime clutch', 'GG go next'], reward: 20, open: true, answer: null });
   [[7, 1], [2, 1], [5, 2], [0, 1], [3, 3]].forEach(([i, c]) => doVote(D.viewers[i], c));
+
+  D.aim = [[2, 34], [0, 31], [5, 27], [3, 22]].map(([i, best]) => ({ v: D.viewers[i].id, best }));
 
   let waiting = [4, 6, 8, 10, 12, 9, 13];
   const join = () => { const i = waiting.shift(), s = liveS(); if (s && i != null && D.viewers[i]) { mark(s, D.viewers[i], 'chat'); if (D.polls.at(-1)?.open) doVote(D.viewers[i], 1 + i % 3); } };
