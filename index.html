@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Veggie Hazri</title>
+<meta name="claude:search" content="A live stream attendance site styled like a school class. Viewers mark themselves present with a code shown on stream, earn Veggie Points, build streaks, climb vegetable ranks, vote in polls and spend points in a canteen. Bright yellow with a green blackboard and cartoon vegetables. Includes a streamer panel with a day-wise register.">
+<meta name="description" content="Mark your hazri on Veggiebuoy's live streams, earn Veggie Points and climb from Dhaniya to Kaddu King.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#today"><span id="brandIcon"></span><b>Veggie Hazri</b></a>
+  <nav><a href="#toppers">Toppers</a><a href="#canteen">Canteen</a><button type="button" class="link" data-do="mycard">Report card</button></nav>
+</header>
+
+<main id="site">
+  <section class="hero" id="today"><div class="wrap hero-grid">
+    <div class="room">
+      <div class="blackboard" id="blackboard"><h1>Aaj ki hazri</h1></div>
+      <div class="bench" id="bench"></div>
+    </div>
+    <div class="slip" id="slip"></div>
+  </div></section>
+
+  <section class="poll" id="poll" hidden></section>
+
+  <section class="band" id="toppers"><div class="wrap">
+    <div class="head"><h2>Toppers</h2>
+      <div class="seg" role="group" aria-label="Show toppers by">
+        <button type="button" data-do="by" data-by="month" aria-pressed="true">This month</button>
+        <button type="button" data-do="by" data-by="all" aria-pressed="false">All time</button>
+        <button type="button" data-do="by" data-by="streak" aria-pressed="false">Streak</button>
+      </div></div>
+    <div class="register" id="board"></div>
+  </div></section>
+
+  <section class="canteen" id="canteen"><div class="wrap">
+    <div class="head"><h2>Canteen</h2><p id="purse"></p></div>
+    <ul class="menu" id="menu"></ul>
+  </div></section>
+
+  <section class="band" id="ranks"><div class="wrap">
+    <h2>How points grow</h2>
+    <p class="lead" id="rules"></p>
+    <ol class="ladder" id="ladder"></ol>
+  </div></section>
+</main>
+
+<main id="panel" hidden></main>
+<div id="overlay" hidden></div>
+
+<footer class="foot"><div class="wrap">
+  <a id="yt" href="https://www.youtube.com/@veggiebuoy">Veggiebuoy on YouTube</a>
+  <a href="#streamer">Streamer panel</a>
+  <span>Veggie Points are just for fun. They can't be bought or turned into money.</span>
+  <span id="demoNote" hidden>Demo mode: every viewer, vote and score here is sample data.</span>
+</div></footer>
+
+<dialog id="card" aria-label="Report card"></dialog>
+<div id="toast" popover="manual" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="veggies.js"></script>
+<script src="demo.js"></script>
+<script src="api.js"></script>
+<script src="chat.js"></script>
+<script src="panel.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

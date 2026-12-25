@@ -1,0 +1,18 @@
+name: Keep database awake
+on:
+  schedule:
+    - cron: "17 6 */3 * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          URL=$(sed -n 's/^ *url: "\(.*\)",$/\1/p' config.js)
+          KEY=$(sed -n 's/^ *key: "\(.*\)",$/\1/p' config.js)
+          if [ -z "$URL" ]; then echo "config.js is empty, nothing to do"; exit 0; fi
+          curl -fsS --retry 3 -X POST "$URL/rest/v1/rpc/pulse" -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}' > /dev/null
+          echo "Database is awake"
