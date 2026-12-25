@@ -123,7 +123,7 @@ alter table redemptions enable row level security;
 
 -- ───────── Internal helpers ─────────
 
-create or replace function _today() returns date language sql stable as
+create or replace function _today() returns date language sql stable set search_path = public as
 $$ select (now() at time zone 'Asia/Kolkata')::date $$;
 
 create or replace function _settings() returns jsonb language sql stable security definer set search_path = public as $$
@@ -131,13 +131,13 @@ create or replace function _settings() returns jsonb language sql stable securit
          || coalesce((select data from settings where id = 1), '{}'::jsonb)
 $$;
 
-create or replace function _norm(p text) returns text language sql immutable as
+create or replace function _norm(p text) returns text language sql immutable set search_path = public as
 $$ select left(lower(regexp_replace(coalesce(p, ''), '^\s*@+|\s+', '', 'g')), 60) $$;
 
-create or replace function _hash(p text) returns text language sql immutable as
+create or replace function _hash(p text) returns text language sql immutable set search_path = public as
 $$ select encode(sha256(convert_to(p, 'UTF8')), 'hex') $$;
 
-create or replace function _code() returns text language sql volatile as $$
+create or replace function _code() returns text language sql volatile set search_path = public as $$
   select (array['ALOO','TAMATAR','MIRCHI','GAJAR','BAINGAN','KADDU','BHINDI','GOBI','PALAK','MATAR','PYAAZ','LAUKI','KARELA','MOOLI','ADRAK'])
          [1 + floor(random() * 15)::int] || (100 + floor(random() * 900))::int
 $$;
